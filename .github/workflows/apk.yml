@@ -10,6 +10,13 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
       - run: npm install
+      - name: www klasorunu hazirla
+        run: |
+          mkdir -p www
+          for f in index.html logo.png icon-192.png icon-512.png manifest.json sw.js; do
+            if [ -f "$f" ]; then cp "$f" www/; fi
+          done
+          ls -la www
       - run: npx cap add android
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
