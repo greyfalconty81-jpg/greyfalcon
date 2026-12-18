@@ -1,0 +1,131 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070d"><title>GreyFalcon</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05070d;color:#dbe7ff;font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 12px 24px}
+h1{font-size:20px;letter-spacing:.3em;text-align:center;margin:14px 0 2px;background:linear-gradient(#fff,#7d93b8 60%,#2a3550);-webkit-background-clip:text;color:transparent}
+.sub{text-align:center;color:#6f82a6;font-size:12px;margin-bottom:12px}
+.stage{background:repeating-conic-gradient(#0c111c 0 25%,#0a0e17 0 50%) 0 0/20px 20px;border:1px solid #1b2840;border-radius:14px;padding:8px;display:flex;justify-content:center}
+canvas{max-width:100%;max-height:46vh;border-radius:8px}
+textarea{width:100%;margin-top:12px;background:#0b1120;color:#e8f1ff;border:1px solid #24365a;border-radius:12px;padding:12px;font:15px ui-monospace,monospace;min-height:86px}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+button{flex:1;padding:13px;border-radius:12px;border:1px solid #2c4170;background:#101a30;color:#dbe7ff;font-weight:600;font-size:15px}
+button.p{background:linear-gradient(#3a6fd8,#1b3f8f);border-color:#5b8cf0}
+.chips button{flex:none;padding:7px 11px;font-size:12px;font-weight:500;border-radius:20px}
+details{margin-top:12px;background:#0a0f1c;border:1px solid #1b2840;border-radius:12px;padding:10px 12px;color:#9fb2d6;font-size:13px;line-height:1.6}
+summary{font-weight:600;color:#dbe7ff}code{color:#8fc1ff}#msg{min-height:18px;margin-top:8px;font-size:12px;color:#7fb0ff}
+</style></head><body>
+<h1>GREYFALCON</h1><div class="sub">Komutla / prompt ile logo ve duvar kağıdı stüdyosu</div>
+<div class="stage"><canvas id="cv"></canvas></div>
+<textarea id="cmd" spellcheck="false" placeholder='Örn: yazı GREYFALCON; stil chrome; arka koyu; şekil geniş; ikon göz
+veya serbest: "NOVA" neon mavi daire logo'>imza; stil chrome; arka koyu; şekil geniş; renk mavi; parlama 60</textarea>
+<div class="row"><button class="p" id="run">Uygula</button><button id="dl">⬇ PNG İndir</button></div>
+<div class="row chips" id="chips"></div><div id="msg"></div>
+<details><summary>Komutlar</summary>
+<code>yazı</code> METİN · <code>imza</code> (GreyFalcon çizimi) · <code>stil</code> chrome|neon|altın|buz|ateş|mat<br>
+<code>font</code> futuristik|gotik|sade|mono|el · <code>renk</code> mavi|kırmızı|yeşil|mor|turuncu|pembe|cyan|#hex<br>
+<code>arka</code> koyu|açık|gradyan|şeffaf|#hex · <code>şekil</code> geniş|kare|daire|telefon<br>
+<code>ikon</code> göz|yok · <code>parlama</code> 0-100 · <code>boyut</code> 1|2 (2 = en yüksek çözünürlük) · <code>sıfırla</code><br>
+Komutları <code>;</code> veya yeni satırla ayır. Tırnak içindeki metin logo yazısı olur: <code>"ATLAS" altın daire</code></details>
+<script>
+const S0={text:'GREYFALCON',preset:true,style:'chrome',font:'futuristik',accent:'#3d8bff',bg:'koyu',shape:'geniş',glow:60,icon:false,q:1};
+let S={...S0};
+const COL={mavi:'#3d8bff',kirmizi:'#ff2d46',yesil:'#22e07a',mor:'#9b5cff',turuncu:'#ff8a1f',pembe:'#ff4fa8',cyan:'#19e6ff',beyaz:'#ffffff',altin:'#ffc83d'};
+const SH={'geniş':[3840,2160],'kare':[2048,2048],'daire':[2048,2048],'telefon':[1440,3120]};
+const FONT={futuristik:'900 italic %px "Arial Black",Impact,sans-serif',gotik:'bold italic %px Georgia,serif',sade:'600 %px system-ui,sans-serif',mono:'bold %px ui-monospace,monospace',el:'italic bold %px cursive'};
+const GR={chrome:[[0,'#0b1220'],[.2,'#5b7399'],[.4,'#e8f1ff'],[.48,'#fff'],[.5,'#2a3550'],[.6,'#0a0f1c'],[.75,'#7d93b8'],[.88,'#d6e2f7'],[1,'#1b2338']],
+gold:[[0,'#3b2200'],[.25,'#c8902a'],[.45,'#fff1b0'],[.5,'#7a4b08'],[.7,'#e0a93b'],[1,'#4a2a00']],
+ice:[[0,'#06223a'],[.3,'#6fd3ff'],[.48,'#fff'],[.52,'#1b6a9c'],[.8,'#b8ecff'],[1,'#07334f']],
+fire:[[0,'#3a0500'],[.3,'#ff3b0a'],[.5,'#ffe27a'],[.55,'#a31500'],[.8,'#ff7a1a'],[1,'#3a0500']],
+matte:[[0,'#15181f'],[.5,'#4a5160'],[1,'#12151b']]};
+const ALIAS={altin:'gold',buz:'ice',ates:'fire',mat:'matte',chrome:'chrome',krom:'chrome',neon:'neon',gold:'gold',ice:'ice',fire:'fire',matte:'matte'};
+const n=s=>s.toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').trim();
+const logo=new Image();logo.src='logo.png';let logoOK=false;logo.onload=()=>{logoOK=true;draw()};
+const cv=document.getElementById('cmd'),C=document.getElementById('cv'),msg=document.getElementById('msg');
+function setColor(v){const k=n(v);if(/^#[0-9a-f]{3,8}$/i.test(v))S.accent=v;else if(COL[k])S.accent=COL[k];else return false;return true}
+function line(l){
+ l=l.trim();if(!l)return;
+ const q=l.match(/["“'](.+?)["”']/);const w=l.split(/\s+/);const c=n(w[0]);const rest=l.slice(w[0].length).trim();
+ const cmds=['yazi','text','isim','imza','stil','style','font','renk','color','vurgu','arka','bg','sekil','shape','parlama','glow','ikon','icon','boyut','size','sifirla','reset'];
+ if(cmds.includes(c)){
+  if(['yazi','text','isim'].includes(c)){S.text=rest.replace(/^["“'](.+)["”']$/,'$1')||S.text;S.preset=false}
+  else if(c==='imza'){S.preset=true}
+  else if(c==='stil'||c==='style'){const k=ALIAS[n(rest)];if(k)S.style=k}
+  else if(c==='font'){const k=n(rest);S.font=k==='el yazisi'?'el':(FONT[k]?k:S.font)}
+  else if(['renk','color','vurgu'].includes(c))setColor(rest);
+  else if(c==='arka'||c==='bg'){S.bg=/^#/.test(rest)?rest:n(rest)}
+  else if(c==='sekil'||c==='shape'){const m={genis:'geniş',kare:'kare',daire:'daire',telefon:'telefon',yatay:'geniş'}[n(rest)];if(m)S.shape=m}
+  else if(c==='parlama'||c==='glow'){S.glow=Math.max(0,Math.min(100,+rest||0))}
+  else if(c==='ikon'||c==='icon'){S.icon=n(rest)!=='yok'}
+  else if(c==='boyut'||c==='size'){S.q=+rest>=2?2:1}
+  else if(c==='sifirla'||c==='reset'){S={...S0}}
+  return}
+ // serbest prompt
+ if(q){S.text=q[1];S.preset=false}
+ let hit=false;for(const t of w.map(n)){
+  if(ALIAS[t]){S.style=ALIAS[t];hit=true}
+  else if(COL[t]){S.accent=COL[t];hit=true}
+  else if(t==='daire'||t==='yuvarlak'||t==='rozet'){S.shape='daire';hit=true}
+  else if(t==='kare'){S.shape='kare';hit=true}
+  else if(t==='telefon'||t==='dikey'){S.shape='telefon';hit=true}
+  else if(t==='duvar'||t==='genis'||t==='yatay'){S.shape='geniş';hit=true}
+  else if(t==='acik'){S.bg='acik';hit=true}else if(t==='koyu'||t==='karanlik'){S.bg='koyu';hit=true}
+  else if(t==='gotik'||t==='futuristik'||t==='mono'||t==='sade'){S.font=t;hit=true}
+  else if(t==='goz'||t==='sahin'){S.icon=true;hit=true}
+  else if(t==='seffaf'){S.bg='seffaf';hit=true}}
+ if(!q&&!hit){S.text=l;S.preset=false}
+}
+function eyes(g,cx,cy,s){ // iki çapraz keskin göz
+ g.save();g.translate(cx,cy);g.scale(s,s);g.fillStyle='#000';g.strokeStyle='#000';g.lineCap='round';
+ for(const d of[-1,1]){g.save();g.scale(d,1);g.lineWidth=10;
+  g.beginPath();g.moveTo(-250,-40);g.lineTo(250,-110);g.stroke();
+  g.beginPath();g.moveTo(-20,-95);g.quadraticCurveTo(70,20,170,-85);g.lineTo(60,-30);g.closePath();g.fill();
+  g.lineWidth=12;g.beginPath();g.moveTo(40,20);g.quadraticCurveTo(110,60,150,110);g.stroke();g.restore()}
+ g.restore()}
+function mask(w,h){
+ const m=document.createElement('canvas');m.width=w;m.height=h;const g=m.getContext('2d');g.fillStyle=g.strokeStyle='#000';
+ let ey=h*.5,bw=w*(S.shape==='geniş'?.78:.84);
+ let box;
+ if(S.preset&&logoOK){const r=logo.height/logo.width;let dw=bw,dh=dw*r;if(dh>h*.6){dh=h*.6;dw=dh/r}
+  const x=(w-dw)/2,y=(h-dh)/2+(S.icon?dh*.14:0);g.drawImage(logo,x,y,dw,dh);box=[y,dh]}
+ else{const t=S.text.toUpperCase();let fs=h*.2;const f=s=>FONT[S.font].replace('%',s);
+  g.font=f(fs);if('letterSpacing'in g)g.letterSpacing=(fs*.06)+'px';
+  const mw=g.measureText(t).width;fs=Math.min(fs*bw/mw,h*.3);g.font=f(fs);if('letterSpacing'in g)g.letterSpacing=(fs*.06)+'px';
+  g.textAlign='center';g.textBaseline='middle';const y=ey+(S.icon?fs*.35:0);
+  g.lineWidth=fs*.02;g.strokeText(t,w/2,y);g.fillText(t,w/2,y);box=[y-fs*.55,fs*1.1]}
+ if(S.icon){const s=Math.min(w,h)*.0007*(S.shape==='geniş'?1.5:1.3);eyes(g,w/2,box[0]-120*s*1.2,s*1)}
+ return[m,box]}
+function draw(){
+ const k=S.q,[bw,bh]=SH[S.shape],W=bw*k,H=bh*k;C.width=W;C.height=H;const g=C.getContext('2d');
+ // arka plan
+ const b=S.bg;g.save();if(S.shape==='daire'){g.beginPath();g.arc(W/2,H/2,W/2,0,7);g.clip()}
+ if(b!=='seffaf'){let r;if(b==='acik'){g.fillStyle='#e9eef7';g.fillRect(0,0,W,H)}
+  else if(b==='gradyan'){r=g.createLinearGradient(0,0,W,H);r.addColorStop(0,'#05070d');r.addColorStop(1,S.accent);g.fillStyle=r;g.fillRect(0,0,W,H)}
+  else if(/^#/.test(b)){g.fillStyle=b;g.fillRect(0,0,W,H)}
+  else{r=g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.65);r.addColorStop(0,'#142038');r.addColorStop(1,'#03040a');g.fillStyle=r;g.fillRect(0,0,W,H)}}
+ const[m,box]=mask(W,H);
+ const col=document.createElement('canvas');col.width=W;col.height=H;const c=col.getContext('2d');
+ c.drawImage(m,0,0);c.globalCompositeOperation='source-in';
+ if(S.style==='neon'){c.fillStyle=S.accent;c.fillRect(0,0,W,H)}
+ else{const y0=box[0],gr=c.createLinearGradient(0,y0,0,y0+box[1]);GR[S.style].forEach(([p,cl])=>gr.addColorStop(p,cl));c.fillStyle=gr;c.fillRect(0,0,W,H)}
+ const gl=S.glow/100,px=Math.min(W,H);
+ if(gl>0){g.shadowColor=S.accent;g.shadowBlur=px*.05*gl;g.globalAlpha=.9;g.drawImage(col,0,0);g.shadowBlur=px*.015*gl;g.drawImage(col,0,0);g.globalAlpha=1;g.shadowBlur=0}
+ g.drawImage(col,0,0);
+ if(S.style==='neon'){const w=document.createElement('canvas');w.width=W;w.height=H;const u=w.getContext('2d');u.drawImage(m,0,0);u.globalCompositeOperation='source-in';u.fillStyle='#fff';u.fillRect(0,0,W,H);g.globalAlpha=.55;g.drawImage(w,0,0);g.globalAlpha=1}
+ g.restore()}
+function apply(){S=S;C.getContext('2d');cv.value.split(/[;\n]+/).forEach(line);draw();msg.textContent=`${S.shape} · ${S.style} · ${S.preset?'GreyFalcon imzası':S.text}`}
+document.getElementById('run').onclick=apply;
+document.getElementById('chips').innerHTML=[['Chrome','stil chrome'],['Neon','stil neon'],['Altın','stil altın'],['Buz','stil buz'],['Ateş','stil ateş'],['Göz ikonu','ikon göz'],['Daire','şekil daire'],['Telefon','şekil telefon'],['Kare','şekil kare'],['Yeni yazı','yazı ']].map(([a,b])=>`<button data-c="${b}">${a}</button>`).join('');
+document.getElementById('chips').onclick=e=>{const b=e.target.dataset.c;if(!b)return;cv.value=b;if(b.endsWith(' ')){cv.focus();cv.setSelectionRange(b.length,b.length);return}apply()};
+async function save(){
+ const name='greyfalcon-'+Date.now()+'.png';const blob=await new Promise(r=>C.toBlob(r,'image/png'));
+ const cap=window.Capacitor&&window.Capacitor.Plugins;
+ if(cap&&cap.Filesystem&&cap.Share){const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
+  const out=await cap.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
+  await cap.Share.share({title:'GreyFalcon',files:[out.uri]});msg.textContent='Paylaşım menüsünden "Kaydet" ile cihaza kaydedebilirsin';return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();msg.textContent='İndirildi: '+name}
+document.getElementById('dl').onclick=save;
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+apply();
+</script></body></html>
